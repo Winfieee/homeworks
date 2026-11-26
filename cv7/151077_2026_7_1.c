@@ -23,7 +23,7 @@ int magicky(int n, int pole[n][n]) {
     }
     return 0;
 }
-
+   
 int main() {
     int bign, n;
 

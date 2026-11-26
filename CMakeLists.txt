@@ -20,5 +20,6 @@ foreach(SOURCE_FILE ${ALL_C_FILES})
             cv7/151077_2026_7_1.c
             cv7/151077_2026_7_1.c
             cv7/151077_2026_7_2.c
-            cv7/151077_2026_7_3.c)
+            cv7/151077_2026_7_3.c
+            Project/151077_project_v3.c)
 endforeach()
