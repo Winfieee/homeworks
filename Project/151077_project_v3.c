@@ -33,7 +33,8 @@ typedef struct zaznam {
 
 void v(FILE **zoznam, FILE **checkin,
        char **oznac_letov, char **mena, char **priezviska, char **datumy, char **sedadla, int *batoziny, int pocet_pasaz,
-       char **registered_oznac_letov, char **registered_sedadla, int *registered_batoziny, float **vahy_batoziny, int pocet_registered, int polia) {
+       char **registered_oznac_letov, char **registered_sedadla, int *registered_batoziny, float **vahy_batoziny, int pocet_registered, int polia,
+       ZAZNAM *zaciatok) {
     char buffer[27];
     char meno[16]; //15 + 1 preto ze jeden byte pouzijem pre /0
     char priezvesk[26];
@@ -123,7 +124,26 @@ void v(FILE **zoznam, FILE **checkin,
         }
     }
     else if (which_v == 3) {
-        return;
+        if (zaciatok == NULL) {
+            printf("V3: Nenaplneny spajany zoznam.\n");
+            return;
+        }
+        ZAZNAM *aktualny = zaciatok;
+        while (aktualny != NULL) {
+            printf("Meno a priezvesko: %s %s [%.0f]\n", aktualny->meno, aktualny->priezvesko, 2026-aktualny->rok);
+            printf("Rok / Mesiac / Den narodenia: %.0f / %d / %d\n", aktualny->rok, aktualny->mesiac, aktualny->den);
+            printf("Sedadlo: %c %d\n", aktualny->sedadlo.rad, aktualny->sedadlo.cislo);
+            if (aktualny->status == 1) printf("Status: true\n");
+            else printf("Status: false\n");
+            printf("Batozina: %d / %d\n\n", aktualny->batozina.pocetbatozin_zoznam, aktualny->batozina.pocetbatozin_checkin);
+            for (int i = 0; i < aktualny->batozina.pocetbatozin_checkin; i++) {
+                if (i == 0) printf(" ");
+                else printf(", ");
+                printf("[%.2f]", aktualny->batozina.vaha_batoziny[i]);
+            }
+            printf("\n\n");
+            aktualny = aktualny->dalsi;
+        }
 
     }
     else {
@@ -626,8 +646,8 @@ void a(ZAZNAM **zaciatok, int pozicia) {
     scanf("%d", &novy->den);
     scanf(" %c %d", &novy->sedadlo.rad, &novy->sedadlo.cislo);
     scanf("%d %d", &novy->batozina.pocetbatozin_zoznam, &novy->batozina.pocetbatozin_checkin);
-    novy->batozina.vaha_batoziny = malloc(novy->batozina.pocetbatozin_zoznam * sizeof(float));
-    for (int i = 0; i < novy->batozina.pocetbatozin_zoznam; i++) {
+    novy->batozina.vaha_batoziny = malloc(novy->batozina.pocetbatozin_checkin * sizeof(float));
+    for (int i = 0; i < novy->batozina.pocetbatozin_checkin; i++) {
         scanf("%s", text);
         for (int j = 0; text[j] != '\0'; j++) {
             if (text[j] == ',') text[j] = '.';
@@ -643,11 +663,6 @@ void a(ZAZNAM **zaciatok, int pozicia) {
             return;
         }
         aktualny = aktualny->dalsi;
-    }
-    if (*zaciatok == NULL || pozicia <= 1) {
-        novy->dalsi = *zaciatok;
-        *zaciatok = novy;
-        return;
     }
     if (*zaciatok == NULL || pozicia <= 1) {
         novy->dalsi = *zaciatok;
@@ -692,6 +707,32 @@ void s(ZAZNAM **zaciatok, int cislo) {
     printf("S: Vymazalo sa : %d zaznamov !\n", pocet);
 }
 
+void d(ZAZNAM *zaciatok) {
+    int pocet = 0;
+    ZAZNAM *aktualny = zaciatok;
+    while (aktualny != NULL) {
+        pocet++;
+        aktualny = aktualny->dalsi;
+    }
+    ZAZNAM temp;
+    for (int i = 0; i < pocet - 1; i++) {
+        aktualny = zaciatok;
+        for (int j = 0; j < pocet - i - 1; j++) {
+            ZAZNAM *dalsi = aktualny->dalsi;
+            if (aktualny->sedadlo.cislo > dalsi->sedadlo.cislo ||
+                (aktualny->sedadlo.cislo == dalsi->sedadlo.cislo && aktualny->sedadlo.rad > dalsi->sedadlo.rad)) {
+                ZAZNAM *za_dalsim = dalsi->dalsi;
+                temp = *aktualny;
+                *aktualny = *dalsi;
+                *dalsi = temp;
+                aktualny->dalsi = dalsi;
+                dalsi->dalsi = za_dalsim;
+            }
+            aktualny = aktualny->dalsi;
+        }
+    }
+}
+
 int main() {
     char program;
     FILE *zoznam = NULL, *checkin = NULL;
@@ -712,16 +753,16 @@ int main() {
         scanf(" %c", &program);
         if (program == 'v') {
             v(&zoznam, &checkin, oznac_letov, mena, priezviska, datumy, sedadla, batoziny, pocet_pasaz,
-              registered_oznac_letov, registered_sedadla, registered_batoziny, vahy_batoziny, pocet_registered, polia);
+              registered_oznac_letov, registered_sedadla, registered_batoziny, vahy_batoziny, pocet_registered, polia, zaciatok);
         }
         else if (program == 'h') {
             h(&zoznam);
         }
         else if (program == 'n') {
             n(&zoznam, &checkin, &oznac_letov, &mena, &priezviska, &datumy, &sedadla, &batoziny, &pocet_pasaz,
-              &registered_oznac_letov, &registered_sedadla, &registered_batozinтіy, &vahy_batoziny, &pocet_registered, &polia);
+              &registered_oznac_letov, &registered_sedadla, &registered_batoziny, &vahy_batoziny, &pocet_registered, &polia);
         }
-        else if (program == 'q') { //preto ze funkcia k bude v 3 verzii projektu
+        else if (program == 'q') {
             q(&oznac_letov, &mena, &priezviska, &datumy, &sedadla, &batoziny, &pocet_pasaz, polia);
         }
         else if (program == 'w') {
@@ -746,8 +787,11 @@ int main() {
             scanf("%d", &cislo);
             s(&zaciatok, cislo);
         }
+        else if (program == 'd') {
+            d(zaciatok);
+        }
         else {
-            printf("Neexistujúci program. Oberte : v, h, n, q, w, e, k, m , a, s, d, k\n");
+            printf("Neexistujúci program. Oberte : v, h, n, q, w, e, m, a, s, d, k\n");
         }
     }
 
