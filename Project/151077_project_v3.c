@@ -526,7 +526,7 @@ void m(FILE **zoznam, FILE **checkin, ZAZNAM **zaciatok) {
     char hladany_let[7];
     scanf("%s", hladany_let);
     char buffer[27];
-    char c_buffer[69];
+    char riadok_checkin[69];
     char let[7], meno[16], priezvesko[26], datum[9], sedadlo[4]; //jeden zaznam zo suboru zoznam
     int batozina = 0;
     int riadok = 0;
@@ -545,37 +545,156 @@ void m(FILE **zoznam, FILE **checkin, ZAZNAM **zaciatok) {
         else if (riadok == 4) sscanf(buffer, "%s", datum);
         else if (riadok == 5) sscanf(buffer, "%s", sedadlo);
         else if (riadok == 6) {
-            sscanf(buffer, "%d", batozina);
+            sscanf(buffer, "%d", &batozina);
             if (strcmp(let, hladany_let) == 0) {
                 ZAZNAM *novy = malloc(sizeof(ZAZNAM));
                 // vzorec oznacie letu (2x velke pismena + 4x číslice)
                 for (int i = 0; i <=1; i++) novy->let.oznacenie[i] = let[i]; // 2x velke pismena
-                novy->let.oznacenie[2] = let[2];
+                novy->let.oznacenie[2] = '\0';
                 sscanf(&let[2], "%d", &novy->let.cislo); //4x cislice
 
                 strcpy(novy->meno, meno);
                 strcpy(novy->priezvesko, priezvesko);
-                //datum DDMMRR
+                //datum DDMMRRRR
                 novy->den = (datum[0]-'0') * 10 + (datum[1]-'0');
-                novy->mesiac = datum[2]-'0' * 10 + (datum[3]-'0');
+                novy->mesiac = (datum[2]-'0') * 10 + (datum[3]-'0');
                 novy->rok = (datum[4]-'0') * 1000 + (datum[5]-'0') * 100 + (datum[6]-'0') * 10 + (datum[7]-'0');
                 //Vzorec označenia sedadla (1x znak veľkej abecedy 2x celé čísla)
                 novy->sedadlo.rad = sedadlo[0];
                 sscanf(&sedadlo[1], "%d", &novy->sedadlo.cislo);
 
                 novy->batozina.pocetbatozin_zoznam = batozina;
-                novy->batozina.pocetbatozin_checkin = 0;
+                novy->batozina.pocetbatozin_checkin = 0; //ak je v zoznam, ale nie je v checkin
                 novy->batozina.vaha_batoziny = NULL;
                 novy->status = 0;
-                //шаг 11
+                rewind(*checkin);
+                while (fgets(riadok_checkin, sizeof(riadok_checkin), *checkin) != NULL) {
+                    if (riadok_checkin[0] == '\n' || riadok_checkin[0] == '\r' || riadok_checkin[0] == '\0') {
+                        continue;
+                    }
+                    for (int k = 0; riadok_checkin[k] != '\0'; k++) {
+                        if (riadok_checkin[k] == '#') riadok_checkin[k] = ' ';
+                    }
+                    char checkin_let[7], checkin_sedadlo[4];
+                    int pocet_kusov;
+                    sscanf(riadok_checkin, "%s %s %d", checkin_let, checkin_sedadlo, &pocet_kusov);
+                    if (strcmp(checkin_let, let) == 0 && strcmp(checkin_sedadlo, sedadlo) == 0) {
+                        novy->status = 1;
+                        novy->batozina.pocetbatozin_checkin = pocet_kusov;
+                        novy->batozina.vaha_batoziny = malloc(pocet_kusov * sizeof(float));
+                        int medzery = 0;
+                        int index_vahy = 0;
+                        for (int k = 0; riadok_checkin[k] != '\0' && index_vahy < pocet_kusov; k++) {
+                            if (riadok_checkin[k] == ' ') {
+                                medzery++;
+                                if (medzery >= 3) {
+                                    sscanf(&riadok_checkin[k+1], "%f", &novy->batozina.vaha_batoziny[index_vahy]);
+                                    index_vahy++;
+                                }
+                            }
+                        }
+                        break;
+                    }
+                }
+                novy->dalsi = NULL;
+                if (*zaciatok == NULL) { //pripojim uzol ko zoznamu
+                    *zaciatok = novy; //ak zoznam je prazdny to znamena ze novy uzel je zaciatkom
+                }
+                else {
+                    koniec->dalsi = novy;
+                }
+                koniec = novy;
+                pocet++;
             }
         }
     }
+    if (pocet > 0) {
+        printf("M: Nacitalo sa %d zaznamov pre dany let %s.\n", pocet, hladany_let);
+    }
+}
+
+void a(ZAZNAM **zaciatok, int pozicia) {
+    ZAZNAM *novy = malloc(sizeof(ZAZNAM));
+    float rok;
+    char text[32];
+
+    scanf("%s", novy->meno);
+    scanf("%s", novy->priezvesko);
+    scanf("%f", &rok);
+    novy->rok = (int)rok;
+    scanf("%d", &novy->mesiac);
+    scanf("%d", &novy->den);
+    scanf(" %c %d", &novy->sedadlo.rad, &novy->sedadlo.cislo);
+    scanf("%d %d", &novy->batozina.pocetbatozin_zoznam, &novy->batozina.pocetbatozin_checkin);
+    novy->batozina.vaha_batoziny = malloc(novy->batozina.pocetbatozin_zoznam * sizeof(float));
+    for (int i = 0; i < novy->batozina.pocetbatozin_zoznam; i++) {
+        scanf("%s", text);
+        for (int j = 0; text[j] != '\0'; j++) {
+            if (text[j] == ',') text[j] = '.';
+        }
+        novy->batozina.vaha_batoziny[i] = atof(text);
+    }
+    novy->status = 1;
+    ZAZNAM *aktualny = *zaciatok;
+    while (aktualny != NULL) {
+        if (aktualny->sedadlo.rad == novy->sedadlo.rad && aktualny->sedadlo.cislo == novy->sedadlo.cislo) {
+            free(novy->batozina.vaha_batoziny);
+            free(novy);
+            return;
+        }
+        aktualny = aktualny->dalsi;
+    }
+    if (*zaciatok == NULL || pozicia <= 1) {
+        novy->dalsi = *zaciatok;
+        *zaciatok = novy;
+        return;
+    }
+    if (*zaciatok == NULL || pozicia <= 1) {
+        novy->dalsi = *zaciatok;
+        *zaciatok = novy;
+        return;
+    }
+    ZAZNAM *predchadzajuci = *zaciatok;
+    for (int i = 1; i < pozicia - 1 && predchadzajuci->dalsi != NULL; i++) {
+        predchadzajuci = predchadzajuci->dalsi;
+    }
+    novy->dalsi = predchadzajuci->dalsi;
+    predchadzajuci->dalsi = novy;
+}
+
+void s(ZAZNAM **zaciatok, int cislo) {
+    if (*zaciatok == NULL) {
+        printf("S: Spajany zoznam nie je vytvorený.\n");
+        return;
+    }
+    int pocet = 0;
+    ZAZNAM *aktualny = *zaciatok;
+    ZAZNAM *predchadzajuci = NULL;
+    while (aktualny != NULL) {
+        if (aktualny->sedadlo.cislo == cislo) {
+            ZAZNAM *dalsi = aktualny->dalsi;
+            if (predchadzajuci == NULL) {
+                *zaciatok = dalsi;
+            }
+            else {
+                predchadzajuci->dalsi = dalsi;
+            }
+            free(aktualny->batozina.vaha_batoziny);
+            free(aktualny);
+            pocet++;
+            aktualny = dalsi;
+        }
+        else {
+            predchadzajuci = aktualny;
+            aktualny = aktualny->dalsi;
+        }
+    }
+    printf("S: Vymazalo sa : %d zaznamov !\n", pocet);
 }
 
 int main() {
     char program;
-    FILE *zoznam = NULL, *checking = NULL;
+    FILE *zoznam = NULL, *checkin = NULL;
     char **oznac_letov = NULL, **mena = NULL, **priezviska = NULL, **datumy = NULL, **sedadla = NULL;
     int *batoziny = NULL;
     int pocet_pasaz = 0;
@@ -584,6 +703,7 @@ int main() {
     float **vahy_batoziny = NULL;
     int pocet_registered = 0;
     int polia = 0; //0 = prikaz n este nebol, 1 = polia su vytvorene
+    ZAZNAM *zaciatok = NULL;
 
     printf("Vyberte funkciu \n \nVstup v + 1: informacia o lete.\nVstup v + 2: zoznam pasazierov.\n"
            "Vstup h: histogram.\nVstup n: nacitat' udaje o pasazieroch.\nVstup q + Y: pridanie pasaziera na poziciu Y v zozname.\n"
@@ -591,15 +711,15 @@ int main() {
     while (1) {
         scanf(" %c", &program);
         if (program == 'v') {
-            v(&zoznam, &checking, oznac_letov, mena, priezviska, datumy, sedadla, batoziny, pocet_pasaz,
+            v(&zoznam, &checkin, oznac_letov, mena, priezviska, datumy, sedadla, batoziny, pocet_pasaz,
               registered_oznac_letov, registered_sedadla, registered_batoziny, vahy_batoziny, pocet_registered, polia);
         }
         else if (program == 'h') {
             h(&zoznam);
         }
         else if (program == 'n') {
-            n(&zoznam, &checking, &oznac_letov, &mena, &priezviska, &datumy, &sedadla, &batoziny, &pocet_pasaz,
-              &registered_oznac_letov, &registered_sedadla, &registered_batoziny, &vahy_batoziny, &pocet_registered, &polia);
+            n(&zoznam, &checkin, &oznac_letov, &mena, &priezviska, &datumy, &sedadla, &batoziny, &pocet_pasaz,
+              &registered_oznac_letov, &registered_sedadla, &registered_batozinтіy, &vahy_batoziny, &pocet_registered, &polia);
         }
         else if (program == 'q') { //preto ze funkcia k bude v 3 verzii projektu
             q(&oznac_letov, &mena, &priezviska, &datumy, &sedadla, &batoziny, &pocet_pasaz, polia);
@@ -613,8 +733,21 @@ int main() {
         else if (program == 'k') {
             break;
         }
+        else if (program == 'm') {
+            m(&zoznam, &checkin, &zaciatok);
+        }
+        else if (program == 'a') {
+            int pozicia;
+            scanf("%d", &pozicia);
+            a(&zaciatok, pozicia);
+        }
+        else if (program == 's') {
+            int cislo;
+            scanf("%d", &cislo);
+            s(&zaciatok, cislo);
+        }
         else {
-            printf("Neexistujúci program. Oberte : v, h, n, q, w, e, k\n");
+            printf("Neexistujúci program. Oberte : v, h, n, q, w, e, k, m , a, s, d, k\n");
         }
     }
 
@@ -643,11 +776,17 @@ int main() {
         free(registered_batoziny);
         free(vahy_batoziny);
     }
+    while (zaciatok != NULL) {
+        ZAZNAM *dalsi = zaciatok->dalsi;
+        free(zaciatok->batozina.vaha_batoziny);
+        free(zaciatok);
+        zaciatok = dalsi;
+    }
     if (zoznam != NULL) {
         fclose(zoznam);
     }
-    if (checking != NULL) {
-        fclose(checking);
+    if (checkin != NULL) {
+        fclose(checkin);
     }
     return 0;
 }
