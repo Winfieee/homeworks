@@ -1,0 +1,57 @@
+name: Build cutup.exe
+
+on:
+  push:
+    paths:
+      - "cutup/**"
+      - ".github/workflows/cutup-exe.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build exe
+        working-directory: cutup
+        run: |
+          python -m pip install --upgrade pip pyinstaller
+          pyinstaller --onefile --console --name cutup --add-data "samples;samples" cutup.py
+
+      - name: Smoke test
+        working-directory: cutup
+        run: dist\cutup.exe -m splice samples\город.txt samples\радио.txt -s 1 -n 30
+
+      - name: Pack zip
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory cutup-win | Out-Null
+          Copy-Item cutup\dist\cutup.exe cutup-win\
+          Copy-Item cutup\README.md cutup-win\
+          New-Item -ItemType Directory cutup-win\тексты | Out-Null
+          Copy-Item cutup\samples\*.txt cutup-win\тексты\
+          Compress-Archive -Path cutup-win\* -DestinationPath cutup-win.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cutup-win
+          path: cutup-win.zip
+
+      - name: Publish release "cutup-latest"
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete cutup-latest --yes --cleanup-tag || true
+          gh release create cutup-latest cutup-win.zip cutup/dist/cutup.exe \
+            --target "${{ github.sha }}" --prerelease \
+            --title "cutup.exe (последняя сборка)" \
+            --notes "Скачайте cutup-win.zip, распакуйте и запустите cutup.exe двойным кликом."

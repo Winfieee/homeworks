@@ -584,8 +584,42 @@ def parse_value(old, raw):
     return raw
 
 
+def split_paths(rest):
+    """Пути через пробел; пути с пробелами можно брать в кавычки."""
+    return [a or b for a, b in re.findall(r'"([^"]+)"|(\S+)', rest)]
+
+
+def app_dirs():
+    """Папка программы (рядом с .exe) и папка с вшитыми в .exe файлами."""
+    dirs = []
+    if getattr(sys, "frozen", False):
+        dirs.append(Path(sys.executable).resolve().parent)
+        if hasattr(sys, "_MEIPASS"):
+            dirs.append(Path(sys._MEIPASS))
+    else:
+        dirs.append(Path(__file__).resolve().parent)
+    return dirs
+
+
+def default_sources(args):
+    """Если тексты не указаны: .txt рядом с программой, иначе samples/."""
+    for d in app_dirs():
+        for folder in (d / "тексты", d, d / "samples"):
+            files = sorted(str(f) for f in folder.glob("*.txt")
+                           if f.name != "harvest.txt") if folder.is_dir() else []
+            if files:
+                return load_sources(files, args)
+    return []
+
+
 def interactive(sources, args):
-    print("cut-up машина. :? — помощь. Источники: %s" % sources)
+    if not sources:
+        sources = default_sources(args)
+    print("=" * 60)
+    print(" CUT-UP МАШИНА — нарезка текста методом Берроуза")
+    print("=" * 60)
+    print("Источники: %s" % (sources or "нет (загрузите :load файл или :paste)"))
+    print("Enter — новая нарезка, :? — помощь, :q — выход.")
     harvest = []
     last = []
     fixed_seed = args.seed is not None
@@ -631,7 +665,7 @@ def interactive(sources, args):
                 for k in PARAMS:
                     print("  %-13s %s" % (k, getattr(args, k)))
             elif cmd in (":load", ":add"):
-                new = load_sources(rest.split(), args)
+                new = load_sources(split_paths(rest), args)
                 sources = new if cmd == ":load" else sources + new
                 print(sources)
             elif cmd == ":paste":
@@ -738,7 +772,37 @@ def build_parser():
     return p
 
 
+def setup_console():
+    for stream in (sys.stdout, sys.stderr, sys.stdin):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError):
+            pass
+    if sys.platform == "win32":
+        try:
+            import ctypes
+            ctypes.windll.kernel32.SetConsoleOutputCP(65001)
+            ctypes.windll.kernel32.SetConsoleCP(65001)
+        except Exception:
+            pass
+
+
 def main(argv=None):
+    setup_console()
+    if argv is None:
+        argv = sys.argv[1:]
+    frozen = getattr(sys, "frozen", False)
+    # двойной клик по .exe или перетаскивание файлов на него -> интерактив
+    if frozen and all(not a.startswith("-") for a in argv):
+        argv = ["-i"] + list(argv)
+    try:
+        return _main(argv)
+    finally:
+        if frozen and "-i" not in argv and sys.stdin.isatty():
+            input("\nНажмите Enter, чтобы закрыть окно...")
+
+
+def _main(argv):
     args = build_parser().parse_args(argv)
     if args.min > args.max:
         args.min, args.max = args.max, args.min
