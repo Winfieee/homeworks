@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Машина нарезки</title>
+<meta name="claude:search" content="Инструмент для письма методом нарезки (cut-up, fold-in) в духе Берроуза и Гайсина. Человек добавляет свои тексты, выбирает один из восьми методов, режет и нажатием собирает удачные строки. Белые, чёрные и жёлтые бумажные полоски на красном фоне, крупные кнопки для телефона. Генератор текста, поэзии, коллаж из слов.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=PT+Mono&family=PT+Sans:wght@400;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f0503a,#5c120a);--ink:light-dark(#140504,#fff);--line:light-dark(#14050455,#ffffff55);--field:light-dark(#fff,#2b0704);--fink:light-dark(#140504,#fff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "PT Sans",system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+.in{width:100%;max-width:760px;margin:0 auto;padding-inline:16px}
+claude-header{display:flex;align-items:center;gap:8px;padding-block:10px}
+h1,h2,button,.btn{font-family:Oswald,"Arial Narrow",sans-serif}
+h1{font-size:32px;line-height:1.05;margin:0;flex:1;font-weight:700}
+h2{font-size:24px;line-height:1.1;margin:20px 0 8px}
+main{flex:1;overflow-y:auto;overflow-x:hidden}
+section{padding-bottom:28px}
+[hidden]{display:none!important}
+button,.btn{font-size:16px;font-weight:500;min-height:44px;padding:6px 12px;border:2px solid var(--ink);background:none;color:var(--ink);cursor:pointer;border-radius:0;display:inline-flex;align-items:center;justify-content:center;touch-action:manipulation}
+button:disabled{opacity:.4}
+button[aria-pressed=true],button[aria-current=page]{background:var(--ink);color:var(--bg)}
+:focus-visible{outline:3px solid #ffd84a;outline-offset:2px}
+#methods{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+#methods button{padding:4px 2px;font-size:15px}
+#about{margin:8px 0;font-size:15px}
+details{border-block:2px solid var(--ink);margin-bottom:16px}
+summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:700}
+summary::before{content:"+";font:700 24px Oswald,sans-serif;width:24px}
+details[open] summary::before{content:"–"}
+#params{display:grid;gap:4px;padding-bottom:12px}
+#params label{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;min-height:44px;gap:0 10px}
+#params label.wide input,#params select,#params input[type=text]{grid-column:1/-1}
+input[type=range]{width:100%;height:32px;margin:0;accent-color:var(--ink)}
+input[type=checkbox]{flex:none;width:26px;height:26px;margin:0;accent-color:var(--ink)}
+input[type=text],textarea,select{width:100%;font:16px/1.45 "PT Sans",system-ui,sans-serif;background:var(--field);color:var(--fink);border:2px solid var(--ink);border-radius:0;padding:9px;min-height:44px}
+output{font-weight:700}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-block:10px}
+/* полоски */
+#out{font:16px/1.4 "PT Mono",ui-monospace,monospace;overflow-wrap:anywhere;padding-block:4px}
+.s{display:block;width:fit-content;max-width:100%;margin-bottom:7px;cursor:pointer;filter:none}
+.s:nth-child(3n){margin-left:10px;transform:rotate(-.5deg)}.s:nth-child(4n+1){margin-left:4px;transform:rotate(.4deg)}
+.p{padding:3px 6px;-webkit-box-decoration-break:clone;box-decoration-break:clone;background:#fff;color:#111}
+.p.c1{background:#111;color:#fff}.p.c2{background:#ffd84a;color:#111}.p.c3{background:#cfcfcf;color:#111}
+.s{line-height:1.75}
+.s.k{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px}
+.s.k::after{content:" ✓";font-weight:700}
+.stanza{margin-bottom:26px}
+.prose .s{display:inline;margin:0;transform:none}
+.prose .stanza{line-height:1.9}
+#msg{font-weight:700}
+.item{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:6px;padding-block:8px;border-bottom:1px solid var(--line)}
+.item textarea{font-family:"PT Mono",monospace;field-sizing:content;resize:none}
+.item .tools{grid-column:1/-1;display:flex;gap:6px}
+.item button{padding:0 10px}.item>button{font-size:26px;align-self:start}
+.txt{display:flex;align-items:center;gap:10px;padding-block:8px;border-bottom:1px solid var(--line)}
+.txt label{flex:1;display:flex;align-items:center;gap:12px;min-height:44px}
+.txt b{display:block;overflow-wrap:anywhere}.txt small,.note{font-size:14px}
+.txt i{width:16px;height:26px;flex:none;border:1px solid var(--ink)}
+#act{padding-block:8px;border-top:2px solid var(--ink)}
+#act .in{display:flex;gap:8px}
+#go{flex:1;background:#111;color:#fff;border-color:#111;font-size:24px;font-weight:700;min-height:54px}
+nav{background:#111;padding-bottom:env(safe-area-inset-bottom,0px)}
+nav .in{display:grid;grid-template-columns:repeat(3,1fr);padding-inline:0}
+nav button{border:0;color:#fff;min-height:52px}
+nav button[aria-current=page]{background:#fff;color:#111}
+#toast{position:fixed;left:16px;right:16px;bottom:130px;max-width:460px;margin:auto;background:#ffd84a;color:#111;padding:8px 12px;display:flex;align-items:center;gap:10px;z-index:5}
+#toast span{flex:1}#toast button{color:#111;border-color:#111}
+.file{position:relative;overflow:hidden}.file input{position:absolute;inset:0;opacity:0;font-size:60px}
+.file:focus-within{outline:3px solid #ffd84a}
+</style>
+</head>
+<body>
+<claude-header class="in"><h1>Машина нарезки</h1></claude-header>
+<main>
+<section id="v-cut" class="in">
+  <div id="methods" role="group" aria-label="Метод"></div>
+  <p id="about"></p>
+  <details id="setbox"><summary>Настройки</summary><div id="params"></div></details>
+  <p id="msg" role="status" hidden></p>
+  <div id="out"></div>
+  <p class="note" id="hint">Нажмите на полоску, чтобы сохранить её в «Урожай». Цвет показывает, из какого она текста.</p>
+</section>
+<section id="v-texts" class="in" hidden>
+  <h2>Что режем</h2>
+  <div id="texts"></div>
+  <h2 id="formh">Новый текст</h2>
+  <label for="tname">Название</label><input type="text" id="tname" autocomplete="off">
+  <label for="tbody">Текст</label><textarea id="tbody" rows="8" placeholder="Вставьте сюда дневник, новость, письмо, инструкцию"></textarea>
+  <div class="row"><button id="tsave">Добавить текст</button><button id="tcancel" hidden>Отмена</button>
+  <label class="btn file">Открыть .txt<input type="file" id="tfile" accept=".txt,.md,text/plain" multiple aria-label="Открыть файлы .txt"></label></div>
+  <p class="note">«Город» и «Радио» — примеры. Выключите их, когда добавите свои тексты.</p>
+</section>
+<section id="v-keep" class="in" hidden>
+  <h2>Урожай</h2>
+  <div class="row"><button id="kcopy">Копировать всё</button><button id="kdown" hidden>Скачать .txt</button><button id="kcut">Нарезать снова</button></div>
+  <p id="kempty">Здесь появятся строки, которые вы отметите в нарезке. Их можно править и менять местами.</p>
+  <div id="keep"></div>
+  <p class="note" id="where"></p>
+</section>
+</main>
+<div id="act"><div class="in"><button id="back" aria-label="Предыдущая нарезка">Назад</button><button id="go">Резать</button><button id="copy">Копия</button></div></div>
+<nav><div class="in"><button data-v="cut">Нарезка</button><button data-v="texts">Тексты</button><button data-v="keep">Урожай <span id="kn"></span></button></div></nav>
+<div id="toast" role="status" hidden><span></span><button hidden>Вернуть</button></div>
+
+<script id="engine">
+/* Методы нарезки. Перенос cutup.py. Строка результата — массив кусков {t: текст, s: номер источника}. */
+const Cut = (() => {
+  const TOKEN = /[\p{L}\p{M}\p{N}_]+(?:[-'’][\p{L}\p{M}\p{N}_]+)*|[^\p{L}\p{M}\p{N}_\s]/gu;
+  const WORD = /^[\p{L}\p{M}\p{N}_]/u, NOBEFORE = ".,!?;:…)]}»%", NOAFTER = "([{«", END = ".!?…";
+  const STOP = new Set(("и в во не что он на я с со как а то все она так его но да ты к у же вы за бы по только ее её мне было вот от меня еще ещё нет о из ему теперь когда даже ну вдруг ли если уже или ни быть был него до вас опять уж вам ведь там потом себя ничего ей может они тут где есть надо ней для мы тебя их чем была сам чтоб без будто чего раз тоже себе под будет ж тогда кто этот того потому этого какой совсем ним здесь этом один почти мой тем чтобы нее сейчас были куда зачем всех никогда можно при наконец два об другой хоть после над больше тот через эти нас про всего них какая много разве три эту моя хорошо свою этой перед иногда лучше чуть том нельзя такой им более всегда конечно всю между это эта " +
+    "the a an and or but of to in on at by for with from is are was were be been it its this that these those i you he she we they me him her us them my your his our their not no so as if then than there here what which who").split(" "));
+  const rnd = n => Math.floor(Math.random() * n), pick = a => a[rnd(a.length)], between = (a, b) => a + rnd(b - a + 1);
+  const tokenize = t => t.match(TOKEN) || [], isWord = t => WORD.test(t);
+  const words = toks => toks.reduce((n, t) => n + isWord(t), 0);
+  const gap = (a, b) => a && b && !NOBEFORE.includes(b[0]) && !NOAFTER.includes(a[a.length - 1]) ? " " : "";
+  const glue = arr => arr.reduce((o, t) => o + gap(o, t) + t, "");
+  const textOf = parts => glue(parts.map(p => p.t));
+  const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const rotate = (a, k) => a.slice(k).concat(a.slice(0, k));
+
+  function fragments(toks, lo, hi, s) {
+    const out = [];
+    for (let i = 0; i < toks.length;) {
+      const want = between(lo, hi); let j = i, w = 0;
+      while (j < toks.length && w < want) w += isWord(toks[j++]);
+      while (j < toks.length && NOBEFORE.includes(toks[j])) j++;
+      if (w) out.push([{ t: glue(toks.slice(i, j)), s }]);
+      i = j;
+    }
+    return out;
+  }
+  function starts(toks) {
+    const out = [];
+    toks.forEach((t, i) => { if (isWord(t) && (!out.length || END.includes(toks[i - 1]))) out.push(i); });
+    return out;
+  }
+  function limit(lines, n) {
+    let w = 0; const out = [];
+    for (const l of lines) { if (w >= n) break; out.push(l); w += words(tokenize(textOf(l))); }
+    return out;
+  }
+  function wrap(text, width) {
+    const out = []; let cur = "";
+    for (let w of text.split(/\s+/).filter(Boolean)) {
+      if (cur && cur.length + 1 + w.length > width) { out.push(cur); cur = ""; }
+      while (w.length > width) { out.push(w.slice(0, width)); w = w.slice(width); }
+      cur += (cur ? " " : "") + w;
+    }
+    if (cur) out.push(cur);
+    return out;
+  }
+  function slice(line, n, width, snap) {
+    const pts = [0];
+    for (let k = 1; k < n; k++) {
+      const base = Math.round(k * width / n); let best = base;
+      if (snap && line.length > base) for (let d = 0; d <= width; d++) {
+        if (line[base - d] === " ") { best = base - d; break; }
+        if (line[base + d] === " ") { best = base + d; break; }
+      }
+      pts.push(Math.max(pts[k - 1], Math.min(best, line.length)));
+    }
+    pts.push(line.length);
+    return pts.slice(1).map((e, i) => line.slice(pts[i], e).trim());
+  }
+  // длинный текст начинаем со случайного места, иначе всегда видно только начало
+  const jumpIn = (len, need) => len > need * 2 ? rnd(len - need) : 0;
+
+  const M = {
+    cut(S, o) {
+      const H = 12, out = [];
+      const stacks = S.map(x => { const l = wrap(x.text, o.width), p = []; for (let i = 0; i < l.length; i += H) p.push(l.slice(i, i + H)); return rotate(p, jumpIn(p.length, 2)); });
+      for (let i = 0, n = Math.max(...stacks.map(s => s.length)), w = 0; i < n && w < o.length * 8; i++) {
+        const pool = [];
+        stacks.forEach((st, s) => {
+          const pg = st[i % st.length];
+          for (let r = 0; r < o.rows; r++) {
+            const block = pg.slice(Math.round(r * pg.length / o.rows), Math.round((r + 1) * pg.length / o.rows)).map(l => slice(l, o.cols, o.width, o.snap));
+            for (let c = 0; c < o.cols; c++) pool.push(block.map(b => ({ t: b[c], s })));
+          }
+        });
+        shuffle(pool);
+        for (let k = 0; k < pool.length; k += o.cols) {
+          const row = pool.slice(k, k + o.cols);
+          for (let y = 0; y < Math.max(...row.map(p => p.length)); y++) {
+            const line = row.map(p => p[y]).filter(p => p && p.t);
+            if (line.length) { out.push(line); w += textOf(line).length; }
+          }
+        }
+      }
+      return limit(out, o.length);
+    },
+    fold(S, o) {
+      const one = S.length < 2, A = one ? [S[0], S[0]] : S;
+      const W = A.map((x, i) => { const l = wrap(x.text, o.width); return rotate(l, one ? (i ? Math.floor(l.length / 2) : 0) : jumpIn(l.length, 30)); });
+      const out = [], n = Math.max(...W.map(w => w.length));
+      for (let i = 0; i < n; i++) {
+        const line = W.map((w, j) => ({ t: slice(w[i % w.length], W.length, o.width, o.snap)[j], s: j })).filter(p => p.t);
+        if (line.length) out.push(line);
+      }
+      return limit(out, o.length);
+    },
+    chunk: (S, o) => limit(shuffle(S.flatMap((x, s) => fragments(x.toks, o.min, o.max, s))), o.length),
+    weave(S, o) {
+      const st = S.map((x, s) => { const f = fragments(x.toks, o.min, o.max, s); return rotate(f, jumpIn(f.length, o.length / o.min)); });
+      const out = [];
+      for (let i = 0; i < Math.max(...st.map(f => f.length)); i++) for (const f of st) if (f[i]) out.push(f[i]);
+      return limit(out, o.length);
+    },
+    cutin(S, o) {
+      const m = Math.max(0, S.findIndex(x => x.id === o.main));
+      let base = fragments(S[m].toks, o.min, o.max, m);
+      base = rotate(base, jumpIn(base.length, o.length / o.min));
+      const rest = shuffle(S.flatMap((x, s) => s !== m || S.length < 2 ? fragments(x.toks, o.min, o.max, s) : []));
+      const out = []; let k = 0;
+      for (const f of base) { out.push(f); if (Math.random() * 100 < o.rate) out.push(rest[k++ % rest.length]); }
+      return limit(out, o.length);
+    },
+    splice(S, o) {
+      const idx = new Map();
+      S.forEach((x, s) => x.toks.forEach((t, p) => { const w = t.toLowerCase(); if (w.length >= 4 && isWord(t) && !STOP.has(w)) { if (!idx.has(w)) idx.set(w, []); idx.get(w).push([s, p]); } }));
+      let s, p, cur = [], n = 0, since = 0; const out = [];
+      const start = () => { s = rnd(S.length); p = pick(starts(S[s].toks)); };
+      const flush = () => { if (cur.length) out.push([{ t: glue(cur), s }]); cur = []; };
+      start();
+      while (n < o.length) {
+        if (p >= S[s].toks.length) { flush(); start(); continue; }
+        const t = S[s].toks[p++]; cur.push(t);
+        if (!isWord(t)) continue;
+        n++; since++;
+        if (since >= o.min && Math.random() * 100 < o.rate) {
+          const to = (idx.get(t.toLowerCase()) || []).filter(([a, b]) => S.length > 1 ? a !== s : Math.abs(b - p) > 20);
+          if (to.length) { flush(); const j = pick(to); s = j[0]; p = j[1] + 1; since = 0; }
+        }
+      }
+      flush();
+      return out;
+    },
+    markov(S, o) {
+      const k = o.order, T = new Map(), B = [];
+      S.forEach((x, s) => {
+        const low = x.toks.map(t => t.toLowerCase());
+        for (let i = 0; i + k < low.length; i++) { const key = low.slice(i, i + k).join(" "); if (!T.has(key)) T.set(key, []); T.get(key).push([x.toks[i + k], s]); }
+        for (const i of starts(x.toks)) if (i + k < low.length) B.push([x.toks.slice(i, i + k), s]);
+      });
+      if (!B.length) throw new Error("Слишком мало текста для этого метода. Добавьте текст подлиннее.");
+      let [seq, s] = pick(B), tail = seq.slice(), cur = seq.slice(), n = words(seq); const out = [];
+      const flush = () => { if (cur.length) out.push([{ t: glue(cur), s }]); cur = []; };
+      while (n < o.length) {
+        const c = T.get(tail.map(t => t.toLowerCase()).join(" "));
+        if (!c) { flush(); [seq, s] = pick(B); tail = seq.slice(); cur = seq.slice(); n += words(seq); continue; }
+        const w = c.map(x => x[1] === s ? 1 : o.cross); let r = Math.random() * w.reduce((a, b) => a + b), i = 0;
+        while (i < c.length - 1 && (r -= w[i]) > 0) i++;
+        if (c[i][1] !== s && isWord(c[i][0])) { flush(); s = c[i][1]; }
+        cur.push(c[i][0]); tail = tail.concat(c[i][0]).slice(-k); n += isWord(c[i][0]);
+      }
+      flush();
+      return out;
+    },
+    permute(S, o) {
+      let w = tokenize(o.phrase || "").filter(isWord);
+      if (!w.length) { if (!S.length) throw new Error("Введите фразу в настройках или включите хотя бы один текст."); const x = pick(S); w = x.toks.slice(pick(starts(x.toks))).filter(isWord).slice(0, 6); }
+      w = w.slice(0, 10);
+      const seen = new Map();
+      for (let i = 0; i < o.count * 40 && seen.size < o.count; i++) { const p = i ? shuffle(w.map((t, s) => ({ t, s }))) : w.map((t, s) => ({ t, s })); const key = textOf(p); if (!seen.has(key)) seen.set(key, p); }
+      return [...seen.values()];
+    }
+  };
+  function run(method, texts, o) {
+    o = { ...o, min: Math.min(o.min, o.max), max: Math.max(o.min, o.max) };
+    const S = texts.map(x => {
+      const text = o.nopunct ? tokenize(x.text).filter(isWord).join(" ") : x.text;
+      return { id: x.id, text, toks: tokenize(text) };
+    }).filter(x => x.toks.some(isWord));
+    if (!S.length && method !== "permute") throw new Error("Включите хотя бы один текст на вкладке «Тексты».");
+    const lines = M[method](S, o);
+    if (o.fixcase) {
+      let cap = true;
+      for (const l of lines) { if (method === "permute") cap = true; for (const p of l) p.t = [...p.t].map(ch => { if (cap && /\p{L}/u.test(ch)) { cap = false; return ch.toUpperCase(); } if (END.includes(ch)) cap = true; return ch; }).join(""); }
+    }
+    return lines;
+  }
+  return { run, textOf, glue, count: t => words(tokenize(t)), between };
+})();
+</script>
+<script>
+{
+const $ = i => document.getElementById(i), el = (t, p = {}, ...c) => { const e = Object.assign(document.createElement(t), p); e.append(...c); return e; };
+const SAMPLES = [
+ { id: "s1", name: "Город", text: "Ночной город дышит неоном и мокрым асфальтом. Человек в сером плаще стоит под фонарём и считает окна напротив. В каждом окне горит чужая жизнь, и ни одна из них не отвечает на его взгляд. Трамвай проходит пустым, как вопрос без ответа. Где-то за углом играет радио, голос диктора повторяет цифры, которые никто не записывает. Человек достаёт из кармана смятую карту, но улицы на ней давно переименованы. Он идёт на звук радио, потому что больше идти некуда. Дождь стирает следы быстрее, чем он успевает их оставить. В подворотне кошка смотрит на него зелёными глазами, словно знает пароль. Город не спит, город ждёт, город помнит всё, что ты забыл." },
+ { id: "s2", name: "Радио", text: "Внимание, передаём сигнал для тех, кто ещё слушает. Частота плывёт, голос распадается на шум и обрывки слов. Помехи звучат как дождь по жестяной крыше. Оператор в пустой рубке крутит ручку настройки и записывает цифры в тетрадь: семь, четыре, ноль, снова семь. Кто-то на другом конце эфира отвечает чужим голосом, повторяя пароль, который давно отменён. Лампы передатчика светятся зелёным, как глаза ночного зверя. Сообщение не имеет начала и конца, его можно читать с любого места. Слушайте внимательно: карта меняется, улицы теряют имена, память стирается быстрее, чем плёнка. Конец передачи. Начало передачи. Внимание." }];
+const METHODS = {
+ cut: ["Нарезка", "Страницы режутся на прямоугольники, куски перемешиваются и склеиваются заново.", "rows cols width snap length"],
+ fold: ["Сгиб", "Страницы сгибаются вдоль: левая половина строки из одного текста, правая из другого.", "width snap length"],
+ chunk: ["Обрывки", "Фрагменты случайной длины из всех текстов в случайном порядке.", "min max length"],
+ weave: ["Плетение", "Тексты идут по очереди, фрагмент за фрагментом, каждый в своём порядке.", "min max length"],
+ cutin: ["Врезки", "Основной текст идёт по порядку, в него врезаются куски остальных.", "main rate min max length"],
+ splice: ["Склейка", "Чтение перескакивает в другой текст там, где у них есть общее слово.", "rate min length"],
+ markov: ["Марков", "Цепь Маркова на смеси текстов: каждое слово вытекает из предыдущих.", "order cross length"],
+ permute: ["Слова", "Перестановки слов одной фразы, как у Гайсина.", "phrase count"] };
+const PARAMS = { rows: ["Рядов на странице", 1, 6], cols: ["Кусков в строке", 1, 4], width: ["Ширина страницы, знаков", 20, 80], snap: ["Не резать слова пополам"],
+ min: ["Фрагмент от, слов", 1, 15], max: ["Фрагмент до, слов", 1, 25], rate: ["Как часто врезаться или прыгать, %", 5, 100], order: ["Память цепи, слов", 1, 4], cross: ["Тяга к другому тексту", 1, 10],
+ length: ["Длина, слов", 20, 500, 10], count: ["Вариантов", 3, 60], main: ["Основной текст"], phrase: ["Фраза (пусто — случайная из текстов)"], nopunct: ["Убрать знаки препинания"], fixcase: ["Заглавные в начале предложений"], form: ["Вид"] };
+const DEF = { method: "cut", rows: 2, cols: 2, width: 28, snap: false, min: 2, max: 7, rate: 40, order: 1, cross: 3, length: 80, count: 12, main: "", phrase: "", nopunct: false, fixcase: false, form: "poem", off: {}, view: "cut" };
+
+const LS = "cutup-1", mem = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem(LS + k)); localStorage.setItem(LS + k, JSON.stringify(v)); return true; } catch { return null; } };
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+let cfg, hist = [], at = -1, draft = { id: "", name: "", text: "" };
+
+/* Хранилище: сразу в браузер, затем в личную базу. Неотправленное ждёт в queue. */
+const data = { texts: mem("texts") || {}, keep: mem("keep") || {} }, queue = mem("queue") || {};
+let cols = null, busy = false, localOK = true;
+const persist = () => { localOK = !!(mem("texts", data.texts) && mem("keep", data.keep) && mem("queue", queue)); };
+function put(kind, id, v) { if (v) data[kind][id] = v; else delete data[kind][id]; queue[kind + "/" + id] = v || 0; persist(); draw(kind); flush(); }
+async function flush() {
+  if (!cols || busy) return; busy = true;
+  try { for (let k; k = Object.keys(queue)[0];) {
+    const v = queue[k], [kind, id] = k.split("/"), d = cols[kind].doc(id);
+    if (v) await d.set(v); else await d.delete();
+    if (queue[k] === v) delete queue[k]; persist();
+  } } catch (e) { setTimeout(flush, 15000); }
+  busy = false; status();
+}
+async function connect() {
+  try {
+    const [db, user] = await Promise.all([claude.use("db"), claude.use("user")]); if (!db || !user) return status();
+    const id = await user.id(); if (!id) return status();
+    const base = "data/users/" + id + "/lists/", c = { texts: db.collection(base + "texts"), keep: db.collection(base + "keep") };
+    for (const kind of ["texts", "keep"]) c[kind].onSnapshot(sn => {
+      if (sn.metadata?.fromCache) return;
+      const next = {}; sn.docs.forEach(d => next[d.id] = { ...d.data() });
+      for (const k in queue) { const [a, i] = k.split("/"); if (a === kind) { if (queue[k]) next[i] = queue[k]; else delete next[i]; } }
+      data[kind] = next; persist(); draw(kind);
+    }, () => status());
+    cols = c; flush();
+  } catch { status(); }
+}
+function status() {
+  $("where").textContent = cols && !Object.keys(queue).length ? "Урожай и ваши тексты сохранены в вашем аккаунте, их видно с любого устройства."
+    : cols ? "Сохраняю в аккаунт…" : localOK ? "Урожай хранится только в этом браузере. Важное лучше скопировать." : "Браузер не даёт сохранять данные. Скопируйте урожай, прежде чем закрыть страницу.";
+}
+
+const texts = () => [...SAMPLES, ...Object.entries(data.texts).map(([id, v]) => ({ id, ...v })).sort((a, b) => a.o - b.o)];
+const active = () => texts().filter(t => !cfg.off[t.id]);
+const kept = () => Object.entries(data.keep).map(([id, v]) => ({ id, ...v })).sort((a, b) => a.o - b.o);
+const save = () => mem("cfg", cfg);
+let tt; function toast(m, undo) { const t = $("toast"), b = t.lastElementChild; t.firstElementChild.textContent = m; b.hidden = !undo; b.onclick = () => { undo(); t.hidden = true; }; t.hidden = false; clearTimeout(tt); tt = setTimeout(() => t.hidden = true, undo ? 6000 : 2200); }
+async function copy(t) { if (!t) return toast("Пока нечего копировать"); try { await navigator.clipboard.writeText(t); toast("Скопировано"); } catch { toast("Не получилось скопировать. Выделите текст вручную."); } }
+
+function cut() {
+  try {
+    const lines = Cut.run(cfg.method, active(), cfg), groups = [];
+    for (let i = 0; i < lines.length;) { const n = cfg.form === "poem" ? Cut.between(2, 5) : cfg.form === "prose" ? Cut.between(6, 12) : lines.length; groups.push(lines.slice(i, i + n).map(p => ({ p, k: "" }))); i += n; }
+    hist = hist.slice(0, at + 1).concat({ groups, prose: cfg.form === "prose" && cfg.method !== "permute" }).slice(-30); at = hist.length - 1; $("msg").hidden = true;
+    drawOut(); document.querySelector("main").scrollTop = Math.max(0, $("out").offsetTop - document.querySelector("main").offsetTop - 12);
+  } catch (e) { $("msg").textContent = e.message; $("msg").hidden = false; $("msg").scrollIntoView({ block: "center" }); }
+}
+function drawOut() {
+  const h = hist[at]; $("back").disabled = at < 1; $("out").className = h?.prose ? "prose" : ""; $("hint").hidden = !h;
+  $("out").replaceChildren(...(h ? h.groups : []).map(g => el("div", { className: "stanza" }, ...g.flatMap(l => {
+    const on = !!data.keep[l.k], s = el("span", { className: "s" + (on ? " k" : ""), role: "button", tabIndex: 0 });
+    s.setAttribute("aria-pressed", on);
+    l.p.forEach((p, i) => s.append(i ? " " : "", el("span", { className: "p c" + p.s % 4, textContent: p.t })));
+    s.onclick = () => { if (data.keep[l.k]) put("keep", l.k, null); else { l.k = uid(); put("keep", l.k, { t: Cut.textOf(l.p), o: Date.now() }); } };
+    s.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); s.click(); } };
+    return [s, " "];
+  }))));
+}
+const outText = () => { const h = hist[at]; return h ? h.groups.map(g => { const l = g.map(x => Cut.textOf(x.p)); return h.prose ? Cut.glue(l) : l.join("\n"); }).join("\n\n") : ""; };
+
+function drawMethods() {
+  $("methods").replaceChildren(...Object.entries(METHODS).map(([k, m]) => { const b = el("button", { textContent: m[0] }); b.setAttribute("aria-pressed", k === cfg.method); b.onclick = () => { cfg.method = k; save(); drawMethods(); cut(); }; return b; }));
+  $("about").textContent = METHODS[cfg.method][1];
+  const names = METHODS[cfg.method][2].split(" ").concat(cfg.method === "permute" ? [] : ["form", "nopunct"], "fixcase");
+  $("params").replaceChildren(...names.map(k => {
+    const [label, lo, hi, step] = PARAMS[k], id = "p-" + k; let i, o = "";
+    if (k === "form" || k === "main") {
+      const opts = k === "form" ? [["poem", "Строфы"], ["lines", "Полоски подряд"], ["prose", "Проза"]] : active().map(t => [t.id, t.name]);
+      i = el("select", { id }, ...opts.map(([v, t]) => el("option", { value: v, textContent: t }))); i.value = cfg[k]; if (i.selectedIndex < 0) i.selectedIndex = 0;
+      i.onchange = () => { cfg[k] = i.value; save(); };
+    } else if (k === "phrase") { i = el("input", { type: "text", id, value: cfg[k] }); i.oninput = () => { cfg[k] = i.value; save(); }; }
+    else if (lo === undefined) { i = el("input", { type: "checkbox", id, checked: cfg[k] }); i.onchange = () => { cfg[k] = i.checked; save(); }; }
+    else { o = el("output", { textContent: cfg[k] }); i = el("input", { type: "range", id, min: lo, max: hi, step: step || 1 }); i.value = cfg[k]; i.oninput = () => { cfg[k] = +i.value; o.textContent = i.value; save(); }; }
+    return el("label", { className: o ? "wide" : "" }, el("span", { textContent: label }), o, i);
+  }));
+}
+function drawTexts() {
+  const act = active();
+  $("texts").replaceChildren(...texts().map(t => {
+    const c = el("input", { type: "checkbox", checked: !cfg.off[t.id] }); c.onchange = () => { if (c.checked) delete cfg.off[t.id]; else cfg.off[t.id] = 1; save(); drawTexts(); drawMethods(); };
+    const n = act.findIndex(a => a.id === t.id), sw = el("i"); sw.style.background = n < 0 ? "none" : ["#fff", "#111", "#ffd84a", "#cfcfcf"][n % 4];
+    const row = el("div", { className: "txt" }, el("label", {}, c, sw, el("span", {}, el("b", { textContent: t.name }), el("small", { textContent: "Слов: " + Cut.count(t.text) }))));
+    if (data.texts[t.id]) {
+      const e = el("button", { textContent: "Править" }), d = el("button", { textContent: "Убрать" });
+      e.onclick = () => { draft = { id: t.id, name: t.name, text: t.text }; fillForm(); $("tname").focus(); };
+      d.onclick = () => { const old = data.texts[t.id]; if (draft.id === t.id) { draft.id = ""; fillForm(); } put("texts", t.id, null); toast("Текст убран", () => put("texts", t.id, old)); };
+      row.append(e, d);
+    }
+    return row;
+  }));
+}
+function fillForm() { $("tname").value = draft.name; $("tbody").value = draft.text; $("formh").textContent = draft.id ? "Правка текста" : "Новый текст"; $("tsave").textContent = draft.id ? "Сохранить" : "Добавить текст"; $("tcancel").hidden = !draft.id; mem("draft", draft); }
+const MAX = 200000;
+function addText(name, text, id) {
+  if (!Cut.count(text)) { toast("В тексте нет слов"); return false; }
+  if (text.length > MAX) { text = text.slice(0, MAX); toast("Текст длинный: взяты первые 200 000 знаков"); } else toast(id ? "Сохранено" : "Текст добавлен");
+  put("texts", id || uid(), { name: name.trim() || text.trim().split(/\s+/).slice(0, 4).join(" ").slice(0, 60), text, o: data.texts[id]?.o || Date.now() }); return true;
+}
+let stale = false;
+function drawKeep() {
+  const L = kept(); $("kn").textContent = L.length || ""; $("kn").parentElement.setAttribute("aria-label", "Урожай, строк: " + L.length); $("kn").style.marginLeft = "6px";
+  $("kempty").hidden = L.length > 0; status();
+  if ($("keep").contains(document.activeElement) && document.activeElement.tagName === "TEXTAREA") { stale = true; return; }
+  stale = false;
+  const swap = (a, b) => { const x = data.keep[a.id], y = data.keep[b.id]; let p = x.o, q = y.o; if (p === q) q = p + 1; put("keep", a.id, { ...x, o: q }); put("keep", b.id, { ...y, o: p }); };
+  $("keep").replaceChildren(...L.map((k, i) => {
+    const t = el("textarea", { value: k.t, rows: Math.ceil(k.t.length / 30) || 1 }); t.setAttribute("aria-label", "Строка " + (i + 1));
+    t.onchange = () => { if (data.keep[k.id]) put("keep", k.id, { ...data.keep[k.id], t: t.value }); };
+    t.onblur = () => setTimeout(() => stale && drawKeep(), 200);
+    const b = (s, a, f, dis) => { const x = el("button", { textContent: s, disabled: dis }); x.setAttribute("aria-label", a); x.onclick = f; return x; };
+    return el("div", { className: "item" }, t, b("×", "Убрать строку", () => { const old = data.keep[k.id]; put("keep", k.id, null); toast("Строка убрана", () => put("keep", k.id, old)); }),
+      el("div", { className: "tools" }, b("Выше", "Поднять строку", () => swap(k, L[i - 1]), !i), b("Ниже", "Опустить строку", () => swap(k, L[i + 1]), i === L.length - 1)));
+  }));
+}
+function draw(kind) { if (kind === "texts") { drawTexts(); drawMethods(); } else { drawKeep(); drawOut(); } }
+function view(v) { cfg.view = v; save(); for (const k of ["cut", "texts", "keep"]) $("v-" + k).hidden = k !== v; $("act").hidden = v !== "cut"; document.querySelectorAll("nav button").forEach(b => b.dataset.v === v ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current")); document.querySelector("main").scrollTop = 0; }
+
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => view(b.dataset.v));
+$("go").onclick = cut; $("back").onclick = () => { if (at > 0) { at--; drawOut(); } }; $("copy").onclick = () => copy(outText());
+for (const [i, k] of [["tname", "name"], ["tbody", "text"]]) $(i).oninput = e => { draft[k] = e.target.value; mem("draft", draft); };
+$("tsave").onclick = () => { if (addText($("tname").value, $("tbody").value, draft.id)) { draft = { id: "", name: "", text: "" }; fillForm(); } };
+$("tcancel").onclick = () => { draft = { id: "", name: "", text: "" }; fillForm(); };
+$("tfile").onchange = async e => {
+  for (const f of [...e.target.files]) try { const b = await f.arrayBuffer(); let t; try { t = new TextDecoder("utf-8", { fatal: true }).decode(b); } catch { t = new TextDecoder("windows-1251").decode(b); } addText(f.name.replace(/\.\w+$/, ""), t); } catch { toast("Не получилось прочитать " + f.name); }
+  e.target.value = "";
+};
+const keepText = () => kept().map(k => k.t).join("\n");
+$("kcopy").onclick = () => copy(keepText());
+$("kcut").onclick = () => { if (!kept().length) return toast("Урожай пока пуст"); if (addText("Урожай " + new Date().toLocaleString("ru", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }), keepText())) { view("texts"); } };
+async function setupDownload() {
+  const d = window.claude ? await claude.use("downloads").catch(() => null) : { save: ({ filename, data }) => { const a = el("a", { href: URL.createObjectURL(new Blob([data], { type: "text/plain" })), download: filename }); a.click(); } };
+  if (!d) return; $("kdown").hidden = false;
+  $("kdown").onclick = async () => { if (!kept().length) return toast("Урожай пока пуст"); try { await d.save({ filename: "урожай.txt", data: keepText() + "\n" }); } catch { toast("Файл не сохранён"); } };
+}
+function start(d) {
+  cfg = { ...DEF, ...mem("cfg"), ...d?.cfg }; draft = d?.draft || mem("draft") || draft; if (d?.hist) { hist = d.hist; at = d.at; }
+  if (!METHODS[cfg.method]) cfg.method = "cut";
+  drawMethods(); drawTexts(); fillForm(); drawKeep(); view(cfg.view); if (hist.length) drawOut(); else { cut(); document.querySelector("main").scrollTop = 0; }
+  setupDownload(); if (window.claude) connect(); else status();
+}
+const hot = window.claude?.hot;
+hot?.snapshot?.(() => ({ cfg, draft, hist: hist.slice(-5), at: Math.max(0, Math.min(at - Math.max(0, hist.length - 5), 4)) }));
+if (hot?.ready) hot.ready(start); else start(hot?.data ?? {});
+}
+</script>
+</body>
+</html>
